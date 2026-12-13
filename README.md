@@ -62,6 +62,41 @@ opens with the stock G2 Master loaded.
 
 The installer ends up in `src-tauri\target\release\bundle\`.
 
+## 3D view
+
+The centre of the window shows a 3D model of the G2 Master (`src/features/viewer/`). The outer shape comes
+from Julian's STL, lightly smoothed and reduced to 400k triangles by `scripts/prepare_model.py` into a
+compact binary file (`public/models/g2-master.bin`), then scaled to the official length of 1260 mm.
+
+- The STL is one single surface. `stlSegments.ts` splits its triangles into parts-tree slots (wheels,
+  hubs, brake discs, calipers, springs, stem, deck, lights, ...) using axle positions and boxes. Triangles
+  on a border are subdivided so the borders stay clean (`meshBin.ts`). The split is still approximate.
+- The STL shows no rear coil spring; the block between the swing-arm plates is used for the rear shock and
+  marked "estimated".
+- Click a part in 3D to select it in the tree; selecting a tree entry highlights it in blue (a whole system
+  such as "Bremsen" highlights all its parts). Parts whose status is not "stock" show in orange.
+- Buttons: camera presets (3D, side, front, rear, top) and **X-ray**, which makes the frame, deck, fenders
+  and hub shells see-through to show the battery, controllers and wiring.
+- Colours, logos, reflectors and the orange springs come from photos of the real scooter:
+  `scripts/bake_photo_colors.py` lines up a side photo with the model (outline match) and projects it
+  onto the left side, a blurred copy onto the springs and swing arms on the right side (the photo would
+  be mirrored there), and a top photo onto the deck plate. Result: `public/models/g2-master.bin` (G2M2
+  with photo coordinates) and `public/models/g2-master-photo.webp` (texture). Faces the photos do not
+  see (front, back, underside) keep the plain material colour.
+- **Your local model:** if `%APPDATA%\dev.g2garage.desktop\models\g2-master.glb` exists, the app shows
+  that model instead (read by the Rust command `read_local_model`). For the browser preview put a copy in
+  `public\local-models\g2-master.glb`. Both are ignored by git and the build removes `local-models` from
+  `dist`, because that model may only be used on your PC. Its parts are matched to the parts tree by node
+  name (`glbSlots.ts`).
+- **Logo light:** the "Logo-Licht" button makes the KuKirin logo on both deck sides glow purple; the
+  setting is remembered.
+- Internal parts (cells, BMS, controllers, wiring, bearings, pads, horn, drive switch) and the charger are
+  drawn in code and are **illustrative**, not measured.
+- After scaling by length the STL is about 3 % taller and 18 % wider than the official 595 x 1315 mm, see
+  `src/features/viewer/dimensions.ts`.
+- Browser preview without the database: `npm run dev`, then open `http://localhost:1420/?preview3d`
+  (options: `&view=side`, `&xray`, `&select=brakes`).
+
 ## Where the data lives
 
 The database is `g2garage.db` in `%APPDATA%\dev.g2garage.desktop\`. To start fresh, close the app and
