@@ -1,11 +1,12 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
-import { ContactShadows, Grid, OrbitControls } from "@react-three/drei";
+import { Bvh, ContactShadows, Grid, OrbitControls } from "@react-three/drei";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { useTranslation } from "react-i18next";
 import type { BuildNodeRow } from "../../db/types";
 import { currentLocale, nodeLabel } from "../../i18n";
-import { ScooterModel } from "./ScooterModel";
+import { InternalParts } from "./InternalParts";
+import { StlScooter } from "./StlScooter";
 import { ViewerContext, type ViewerInteraction } from "./partContext";
 import { isModelSlot, MODEL_SLOTS, type ModelSlot } from "./slots";
 
@@ -89,8 +90,8 @@ export default function ScooterViewer({
         camera={{ position: VIEWS[initialView], fov: 35, near: 0.01, far: 50 }}
       >
         <color attach="background" args={["#0d0e10"]} />
-        <hemisphereLight args={["#e8eeff", "#2a2a2a", 1.4]} />
-        <ambientLight intensity={0.25} />
+        <hemisphereLight args={["#e8eeff", "#3a3a3a", 1.9]} />
+        <ambientLight intensity={0.45} />
         <directionalLight
           position={[2.5, 4, 2]}
           intensity={2.2}
@@ -104,7 +105,10 @@ export default function ScooterViewer({
         <directionalLight position={[0, 1.5, 3]} intensity={0.9} />
         <ViewerContext.Provider value={interaction}>
           <Suspense fallback={null}>
-            <ScooterModel />
+            <Bvh firstHitOnly>
+              <StlScooter />
+              <InternalParts />
+            </Bvh>
           </Suspense>
         </ViewerContext.Provider>
         <ContactShadows position={[0, 0.001, 0]} scale={3} blur={2.2} opacity={0.6} far={1.4} />
@@ -128,7 +132,7 @@ export default function ScooterViewer({
         {hoveredNode && (
           <span className="rounded bg-sky-900/80 px-2 py-1 text-sky-100">
             {nodeLabel(hoveredNode, locale)}
-            {isModelSlot(hoveredNode.slot_key) && MODEL_SLOTS[hoveredNode.slot_key] !== "photo" && (
+            {isModelSlot(hoveredNode.slot_key) && MODEL_SLOTS[hoveredNode.slot_key] !== "model" && (
               <span className="ml-1 text-sky-300">
                 ({t(`viewer.placement.${MODEL_SLOTS[hoveredNode.slot_key]}`)})
               </span>

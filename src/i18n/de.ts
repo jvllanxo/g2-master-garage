@@ -39,8 +39,8 @@ export const de = {
   "verify.verified": "geprüft",
   "verify.toggleHint": "Klicken, um den Prüfstatus zu ändern",
   "viewer.estimateNote":
-    "Proportionen aus Fotos geschätzt, Gesamtmaße 1260 × 595 × 1315 mm laut Hersteller",
-  "viewer.placement.photo": "nach Foto",
+    "3D-Modell aus deiner STL-Datei, auf 1260 mm Länge skaliert. Teile-Zuordnung angenähert.",
+  "viewer.placement.model": "aus dem 3D-Modell",
   "viewer.placement.estimated": "Position geschätzt",
   "viewer.placement.internal": "innen, Röntgen nutzen",
   "viewer.placement.external": "nicht am Roller",

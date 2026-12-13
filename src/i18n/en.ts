@@ -40,8 +40,8 @@ export const en: Record<TranslationKey, string> = {
   "verify.verified": "verified",
   "verify.toggleHint": "Click to change the verify state",
   "viewer.estimateNote":
-    "Proportions estimated from photos; overall size 1260 × 595 × 1315 mm per manufacturer",
-  "viewer.placement.photo": "from photo",
+    "3D model from your STL file, scaled to 1260 mm length. Part split is approximate.",
+  "viewer.placement.model": "from the 3D model",
   "viewer.placement.estimated": "position estimated",
   "viewer.placement.internal": "inside, use X-ray",
   "viewer.placement.external": "not on the scooter",
