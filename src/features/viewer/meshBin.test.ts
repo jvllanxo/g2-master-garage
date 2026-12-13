@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildSlotMeshes, parseMeshBin, splitByFacing, vertexNormals } from "./meshBin";
+import {
+  buildSlotMeshes,
+  parseMeshBin,
+  PHOTO_STRIDE,
+  splitByFacing,
+  vertexNormals,
+} from "./meshBin";
 
 function encode(positions: number[], indices: number[]): ArrayBuffer {
   const buf = new ArrayBuffer(12 + positions.length * 4 + indices.length * 4);
@@ -88,5 +94,25 @@ describe("splitByFacing", () => {
     if (!deck) throw new Error("no deck");
     expect(splitByFacing(deck, [0, 0, 1], 0.9).facing.position.length).toBe(18);
     expect(splitByFacing(deck, [0, 0, -1], 0.9).facing.position.length).toBe(0);
+  });
+});
+
+describe("photo projection data (G2M2)", () => {
+  it("reads per-vertex photo coordinates and weights and carries them to the slot meshes", () => {
+    const base = encode(SQUARE_POS, SQUARE_IDX);
+    const uv = new Float32Array(4 * 4).map((_, i) => i / 16);
+    const weight = new Uint8Array(4 * 3).fill(255);
+    const buf = new Uint8Array(base.byteLength + uv.byteLength + weight.byteLength);
+    buf.set(new Uint8Array(base), 0);
+    buf.set(new TextEncoder().encode("G2M2"), 0);
+    buf.set(new Uint8Array(uv.buffer), base.byteLength);
+    buf.set(weight, base.byteLength + uv.byteLength);
+    const mesh = parseMeshBin(buf.buffer);
+    expect([...(mesh.photoUv ?? [])]).toEqual([...uv]);
+    const deck = buildSlotMeshes(mesh, () => "chassis.deck").get("chassis.deck");
+    // First corner of the first triangle is vertex 0: uv 0..3, weights 1, 1, 1.
+    expect(
+      [...(deck?.photo.subarray(0, PHOTO_STRIDE) ?? [])].map((v) => Number(v.toFixed(4))),
+    ).toEqual([0, 0.0625, 0.125, 0.1875, 1, 1, 1]);
   });
 });

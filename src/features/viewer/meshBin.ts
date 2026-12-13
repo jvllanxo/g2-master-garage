@@ -5,13 +5,16 @@ import { classifyStlPoint, type Vec3 } from "./stlSegments";
 /**
  * Compact indexed mesh written by scripts/prepare_model.py:
  * "G2M1", uint32 vertexCount, uint32 triangleCount, float32 positions, uint32 indices.
+ * "G2M2" (scripts/bake_photo_colors.py) adds, per vertex, float32 (u, v) into the
+ * side photo, float32 (u, v) into the deck top photo and uint8 (left, right, top)
+ * weights: how much of each photo to show there.
  */
 export interface MeshBin {
   positions: Float32Array;
   indices: Uint32Array;
+  photoUv?: Float32Array;
+  photoWeight?: Uint8Array;
 }
-
-const MAGIC = "G2M1";
 
 export function parseMeshBin(buffer: ArrayBuffer): MeshBin {
   const view = new DataView(buffer);
@@ -21,17 +24,27 @@ export function parseMeshBin(buffer: ArrayBuffer): MeshBin {
     view.getUint8(2),
     view.getUint8(3),
   );
-  if (magic !== MAGIC) throw new Error(`Not a G2M1 mesh file (found "${magic}")`);
+  if (magic !== "G2M1" && magic !== "G2M2")
+    throw new Error(`Not a G2M1 mesh file (found "${magic}")`);
   const vertexCount = view.getUint32(4, true);
   const triangleCount = view.getUint32(8, true);
   const posBytes = vertexCount * 12;
-  const expected = 12 + posBytes + triangleCount * 12;
+  const photoBytes = magic === "G2M2" ? vertexCount * (16 + 3) : 0;
+  const expected = 12 + posBytes + triangleCount * 12 + photoBytes;
   if (buffer.byteLength < expected)
     throw new Error(`Mesh file is truncated (${String(buffer.byteLength)} < ${String(expected)})`);
   // Copy so the arrays are aligned and independent of the file buffer.
   const positions = new Float32Array(buffer.slice(12, 12 + posBytes));
-  const indices = new Uint32Array(buffer.slice(12 + posBytes, expected));
-  return { positions, indices };
+  const indicesEnd = 12 + posBytes + triangleCount * 12;
+  const indices = new Uint32Array(buffer.slice(12 + posBytes, indicesEnd));
+  if (photoBytes === 0) return { positions, indices };
+  const uvEnd = indicesEnd + vertexCount * 16;
+  return {
+    positions,
+    indices,
+    photoUv: new Float32Array(buffer.slice(indicesEnd, uvEnd)),
+    photoWeight: new Uint8Array(buffer.slice(uvEnd, expected)),
+  };
 }
 
 /** Area-weighted vertex normals over the whole mesh, so slot borders shade without seams. */
@@ -80,30 +93,40 @@ export interface SlotMesh {
   normal: Float32Array;
   /** Unit face normal per triangle (3 floats), used to split lenses from housings. */
   faceNormal: Float32Array;
+  /**
+   * Per corner (PHOTO_STRIDE floats): side u, v, top u, v, then the left, right and
+   * top photo weights (0..1). All zero when the model has no photo.
+   */
+  photo: Float32Array;
 }
 
 /** Float32Array that grows while triangles are appended. */
 class Grow {
   private data = new Float32Array(4096);
   private size = 0;
-  push(a: number, b: number, c: number): void {
-    if (this.size + 3 > this.data.length) {
+  push(...values: number[]): void {
+    if (this.size + values.length > this.data.length) {
       const bigger = new Float32Array(this.data.length * 2);
       bigger.set(this.data);
       this.data = bigger;
     }
-    this.data[this.size++] = a;
-    this.data[this.size++] = b;
-    this.data[this.size++] = c;
+    for (const v of values) this.data[this.size++] = v;
   }
   result(): Float32Array {
     return this.data.slice(0, this.size);
   }
 }
 
+/** Floats per corner in SlotMesh.photo. */
+export const PHOTO_STRIDE = 7;
+
+/** side u, v, top u, v, left weight, right weight, top weight. */
+type PhotoCorner = readonly number[];
+
 interface Corner {
   p: Vec3;
   n: Vec3;
+  c: PhotoCorner;
 }
 
 function mid(a: Corner, b: Corner): Corner {
@@ -114,8 +137,11 @@ function mid(a: Corner, b: Corner): Corner {
   return {
     p: [(a.p[0] + b.p[0]) / 2, (a.p[1] + b.p[1]) / 2, (a.p[2] + b.p[2]) / 2],
     n: [nx / len, ny / len, nz / len],
+    c: a.c.map((v, i) => (v + (b.c[i] ?? 0)) / 2),
   };
 }
+
+const NO_PHOTO: PhotoCorner = [0, 0, 0, 0, 0, 0, 0];
 
 /**
  * How often a triangle that crosses a part border is cut into four smaller ones,
@@ -145,16 +171,23 @@ export function buildSlotMeshes(
     vertexSlot[v] = classify([p[v * 3] ?? 0, p[v * 3 + 1] ?? 0, p[v * 3 + 2] ?? 0]);
   }
 
-  const out = new Map<ModelSlot, { position: Grow; normal: Grow; faceNormal: Grow }>();
+  const { photoUv, photoWeight } = mesh;
+  const out = new Map<ModelSlot, { position: Grow; normal: Grow; faceNormal: Grow; photo: Grow }>();
   const emit = (slot: ModelSlot, a: Corner, b: Corner, c: Corner, fn: Vec3) => {
     let target = out.get(slot);
     if (!target) {
-      target = { position: new Grow(), normal: new Grow(), faceNormal: new Grow() };
+      target = {
+        position: new Grow(),
+        normal: new Grow(),
+        faceNormal: new Grow(),
+        photo: new Grow(),
+      };
       out.set(slot, target);
     }
     for (const k of [a, b, c]) {
       target.position.push(k.p[0], k.p[1], k.p[2]);
       target.normal.push(k.n[0], k.n[1], k.n[2]);
+      target.photo.push(...k.c);
     }
     target.faceNormal.push(fn[0], fn[1], fn[2]);
   };
@@ -202,7 +235,19 @@ export function buildSlotMeshes(
       const v = vi * 3;
       const sn: Vec3 = [smooth[v] ?? 0, smooth[v + 1] ?? 0, smooth[v + 2] ?? 0];
       const sharp = sn[0] * fn[0] + sn[1] * fn[1] + sn[2] * fn[2] < cosCrease;
-      return { p: [p[v] ?? 0, p[v + 1] ?? 0, p[v + 2] ?? 0], n: sharp ? fn : sn };
+      const c: PhotoCorner =
+        photoUv && photoWeight
+          ? [
+              photoUv[vi * 4] ?? 0,
+              photoUv[vi * 4 + 1] ?? 0,
+              photoUv[vi * 4 + 2] ?? 0,
+              photoUv[vi * 4 + 3] ?? 0,
+              (photoWeight[vi * 3] ?? 0) / 255,
+              (photoWeight[vi * 3 + 1] ?? 0) / 255,
+              (photoWeight[vi * 3 + 2] ?? 0) / 255,
+            ]
+          : NO_PHOTO;
+      return { p: [p[v] ?? 0, p[v + 1] ?? 0, p[v + 2] ?? 0], n: sharp ? fn : sn, c };
     };
     refine(
       corner(i0),
@@ -222,6 +267,7 @@ export function buildSlotMeshes(
       position: g.position.result(),
       normal: g.normal.result(),
       faceNormal: g.faceNormal.result(),
+      photo: g.photo.result(),
     });
   }
   return result;
@@ -282,6 +328,7 @@ export function splitWhere(
     position: new Float32Array(count * 9),
     normal: new Float32Array(count * 9),
     faceNormal: new Float32Array(count * 3),
+    photo: new Float32Array(count * 3 * PHOTO_STRIDE),
   });
   const facing = make(n);
   const rest = make(triangles - n);
@@ -293,6 +340,8 @@ export function splitWhere(
     target.position.set(mesh.position.subarray(t * 9, t * 9 + 9), k * 9);
     target.normal.set(mesh.normal.subarray(t * 9, t * 9 + 9), k * 9);
     target.faceNormal.set(mesh.faceNormal.subarray(t * 3, t * 3 + 3), k * 3);
+    const n = 3 * PHOTO_STRIDE;
+    target.photo.set(mesh.photo.subarray(t * n, t * n + n), k * n);
   }
   return { facing, rest };
 }

@@ -77,6 +77,12 @@ compact binary file (`public/models/g2-master.bin`), then scaled to the official
   such as "Bremsen" highlights all its parts). Parts whose status is not "stock" show in orange.
 - Buttons: camera presets (3D, side, front, rear, top) and **X-ray**, which makes the frame, deck, fenders
   and hub shells see-through to show the battery, controllers and wiring.
+- Colours, logos, reflectors and the orange springs come from photos of the real scooter:
+  `scripts/bake_photo_colors.py` lines up a side photo with the model (outline match) and projects it
+  onto the left side, a blurred copy onto the springs and swing arms on the right side (the photo would
+  be mirrored there), and a top photo onto the deck plate. Result: `public/models/g2-master.bin` (G2M2
+  with photo coordinates) and `public/models/g2-master-photo.webp` (texture). Faces the photos do not
+  see (front, back, underside) keep the plain material colour.
 - Internal parts (cells, BMS, controllers, wiring, bearings, pads, horn, drive switch) and the charger are
   drawn in code and are **illustrative**, not measured.
 - After scaling by length the STL is about 3 % taller and 18 % wider than the official 595 x 1315 mm, see

@@ -1,12 +1,19 @@
 import { useMemo } from "react";
 import { useLoader } from "@react-three/fiber";
-import { BufferAttribute, BufferGeometry } from "three";
+import {
+  BufferAttribute,
+  BufferGeometry,
+  SRGBColorSpace,
+  type Texture,
+  TextureLoader,
+} from "three";
 import { OVERALL_LENGTH } from "./dimensions";
 import { COLORS } from "./colors";
 import { Mat } from "./materials";
 import {
   buildSlotMeshes,
   MeshBinLoader,
+  PHOTO_STRIDE,
   splitByFacing,
   splitWhere,
   triangleCentre,
@@ -18,9 +25,12 @@ import { fitStlToScooter, type Vec3 } from "./stlSegments";
 
 /**
  * Julian's G2 Master model: the uploaded STL, lightly smoothed and reduced to
- * 400k triangles by scripts/prepare_model.py.
+ * 400k triangles by scripts/prepare_model.py, coloured from a side photo by
+ * scripts/bake_photo_colors.py.
  */
 export const MODEL_URL = "/models/g2-master.bin";
+/** Side photo atlas (sharp | blurred) projected onto the model. */
+export const PHOTO_URL = "/models/g2-master-photo.webp";
 
 interface Look {
   color: string;
@@ -59,7 +69,8 @@ const LOOKS: Partial<Record<ModelSlot, Look>> = {
   "brakes.front.caliper": { color: "#2b2d31", metalness: 0.7, roughness: 0.35 },
   "brakes.rear.caliper": { color: "#2b2d31", metalness: 0.7, roughness: 0.35 },
   "suspension.front": { color: COLORS.orange, metalness: 0.35, roughness: 0.35 },
-  "suspension.rear": { color: COLORS.orange, metalness: 0.35, roughness: 0.35 },
+  // Estimated location: plain frame colour, the photo paints the visible spring.
+  "suspension.rear": { color: COLORS.frameDark, metalness: 0.3, roughness: 0.5 },
   "controls.display": { color: "#202226", metalness: 0.3, roughness: 0.5 },
   "controls.throttle": { color: COLORS.frameDark, roughness: 0.6 },
   "controls.brake_lever_left": { color: COLORS.steel, metalness: 0.8, roughness: 0.3 },
@@ -107,10 +118,42 @@ const ZONES: Partial<Record<ModelSlot, { inside: (c: Vec3) => boolean; look: Loo
   },
 };
 
+/** Loads the photo atlas as an sRGB colour texture with sharp sampling at angles. */
+class PhotoLoader extends TextureLoader {
+  override load(
+    url: string,
+    onLoad?: (texture: Texture<HTMLImageElement>) => void,
+    onProgress?: Parameters<TextureLoader["load"]>[2],
+    onError?: Parameters<TextureLoader["load"]>[3],
+  ): Texture<HTMLImageElement> {
+    return super.load(
+      url,
+      (texture) => {
+        texture.colorSpace = SRGBColorSpace;
+        texture.anisotropy = 8;
+        onLoad?.(texture);
+      },
+      onProgress,
+      onError,
+    );
+  }
+}
+
+/** Geometry plus the side-photo projection (see scripts/bake_photo_colors.py). */
 function toGeometry(mesh: SlotMesh): BufferGeometry {
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(mesh.position, 3));
   g.setAttribute("normal", new BufferAttribute(mesh.normal, 3));
+  const corners = mesh.position.length / 3;
+  const uv = new Float32Array(corners * 4);
+  const weight = new Float32Array(corners * 3);
+  for (let i = 0; i < corners; i++) {
+    const o = i * PHOTO_STRIDE;
+    uv.set(mesh.photo.subarray(o, o + 4), i * 4);
+    weight.set(mesh.photo.subarray(o + 4, o + 7), i * 3);
+  }
+  g.setAttribute("photoUv", new BufferAttribute(uv, 4));
+  g.setAttribute("photoWeight", new BufferAttribute(weight, 3));
   g.computeBoundingSphere();
   return g;
 }
@@ -123,9 +166,10 @@ interface Piece {
 
 export function StlScooter() {
   const loaded = useLoader(MeshBinLoader, MODEL_URL);
+  const photo = useLoader(PhotoLoader, PHOTO_URL);
   const parts = useMemo(() => {
     const positions = fitStlToScooter(Float32Array.from(loaded.positions), OVERALL_LENGTH);
-    const slots = buildSlotMeshes({ positions, indices: loaded.indices });
+    const slots = buildSlotMeshes({ ...loaded, positions });
     return [...slots].map(([slot, mesh]) => {
       const look = LOOKS[slot] ?? DEFAULT_LOOK;
       const facing = FACING[slot];
@@ -133,11 +177,19 @@ export function StlScooter() {
       const pieces: Piece[] = [];
       if (zone) {
         const split = splitWhere(mesh, (t) => zone.inside(triangleCentre(mesh, t)));
-        pieces.push({ key: "zone", geometry: toGeometry(split.facing), look: zone.look });
+        pieces.push({
+          key: "zone",
+          geometry: toGeometry(split.facing),
+          look: zone.look,
+        });
         pieces.push({ key: "body", geometry: toGeometry(split.rest), look });
       } else if (facing) {
         const split = splitByFacing(mesh, facing.dir, facing.minDot, facing.maxDepth);
-        pieces.push({ key: "glass", geometry: toGeometry(split.facing), look: facing.look });
+        pieces.push({
+          key: "glass",
+          geometry: toGeometry(split.facing),
+          look: facing.look,
+        });
         pieces.push({ key: "body", geometry: toGeometry(split.rest), look });
       } else {
         pieces.push({ key: "body", geometry: toGeometry(mesh), look });
@@ -159,6 +211,7 @@ export function StlScooter() {
                 {...(look.shell ? { shell: true } : {})}
                 {...(look.glow !== undefined ? { glow: look.glow } : {})}
                 doubleSide
+                photoMap={photo}
               />
             </mesh>
           ))}
