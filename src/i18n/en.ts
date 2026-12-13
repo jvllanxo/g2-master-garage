@@ -51,6 +51,10 @@ export const en: Record<TranslationKey, string> = {
   "viewer.view.front": "Front",
   "viewer.view.rear": "Rear",
   "viewer.view.top": "Top",
+  "viewer.logoGlow": "Logo light",
+  "viewer.logoGlowHint": "Make the KuKirin logo on the deck sides glow purple",
+  "viewer.localModelNote":
+    "Your local 3D model (this PC only). Parts marked “_geschaetzt” are placed by estimate.",
   "viewer.xray": "X-ray",
   "viewer.xrayHint": "Make the housing see-through to show battery, controllers and wiring",
   "viewer.legend.selected": "selected",

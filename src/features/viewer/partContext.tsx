@@ -6,6 +6,8 @@ export interface ViewerInteraction {
   changedSlotKeys: ReadonlySet<string>;
   hoveredSlot: ModelSlot | null;
   xray: boolean;
+  /** KuKirin logo on the deck sides lights up. */
+  logoGlow: boolean;
   onHover: (slot: ModelSlot | null) => void;
   onSelect: (slot: ModelSlot) => void;
 }

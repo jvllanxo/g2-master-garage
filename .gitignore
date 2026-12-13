@@ -25,3 +25,7 @@ dist-ssr
 
 # TypeScript incremental build info
 *.tsbuildinfo
+
+# Julian's local 3D model: licensed for his own use, never commit
+public/local-models/
+*.glb

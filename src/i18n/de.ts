@@ -50,6 +50,10 @@ export const de = {
   "viewer.view.front": "Vorne",
   "viewer.view.rear": "Hinten",
   "viewer.view.top": "Oben",
+  "viewer.logoGlow": "Logo-Licht",
+  "viewer.logoGlowHint": "KuKirin-Logo an den Trittbrett-Seiten lila leuchten lassen",
+  "viewer.localModelNote":
+    "Dein lokales 3D-Modell (nur auf diesem PC). Mit „_geschaetzt“ markierte Teile sind geschätzt platziert.",
   "viewer.xray": "Röntgen",
   "viewer.xrayHint": "Gehäuse durchsichtig machen, um Akku, Controller und Kabel zu sehen",
   "viewer.legend.selected": "ausgewählt",

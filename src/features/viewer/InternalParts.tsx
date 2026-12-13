@@ -82,7 +82,12 @@ function ControllerBox({ x }: { x: number }) {
   );
 }
 
-export function InternalParts() {
+/**
+ * @param bundledExtras  Also draw the small outside parts (horn, drive switch, axle
+ * bolts) placed for the bundled STL model. Off for Julian's local model, which has
+ * its own.
+ */
+export function InternalParts({ bundledExtras = true }: { bundledExtras?: boolean }) {
   const viewer = useViewer();
   // The charger is not part of the scooter: only show it in X-ray or when it is selected/changed.
   const showCharger =
@@ -178,34 +183,38 @@ export function InternalParts() {
       ))}
 
       {/* Small parts whose position is not visible in the STL: estimates. */}
-      <Part slot="electrics.lighting.horn">
-        <mesh position={[0.46, 0.39, 0]} rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.016, 0.016, 0.012, 20]} />
-          <Mat color={COLORS.frameDark} />
-        </mesh>
-      </Part>
-      <Part slot="drivetrain.drive_mode_switch">
-        <mesh position={[0.3, 1.305, -0.085]}>
-          <boxGeometry args={[0.022, 0.02, 0.026]} />
-          <Mat color={COLORS.frameDark} />
-        </mesh>
-        <mesh position={[0.288, 1.305, -0.085]} rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.006, 0.006, 0.004, 12]} />
-          <Mat color={COLORS.orange} />
-        </mesh>
-      </Part>
-      <Part slot="chassis.screws">
-        {[FRONT, REAR].flatMap((axle) =>
-          [-1, 1].map((s) => (
-            <Bolt
-              key={`${String(axle[0])}${String(s)}`}
-              at={[axle[0], axle[1], s * 0.075]}
-              size={0.012}
-              side={s as 1 | -1}
-            />
-          )),
-        )}
-      </Part>
+      {bundledExtras && (
+        <>
+          <Part slot="electrics.lighting.horn">
+            <mesh position={[0.46, 0.39, 0]} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[0.016, 0.016, 0.012, 20]} />
+              <Mat color={COLORS.frameDark} />
+            </mesh>
+          </Part>
+          <Part slot="drivetrain.drive_mode_switch">
+            <mesh position={[0.3, 1.305, -0.085]}>
+              <boxGeometry args={[0.022, 0.02, 0.026]} />
+              <Mat color={COLORS.frameDark} />
+            </mesh>
+            <mesh position={[0.288, 1.305, -0.085]} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[0.006, 0.006, 0.004, 12]} />
+              <Mat color={COLORS.orange} />
+            </mesh>
+          </Part>
+          <Part slot="chassis.screws">
+            {[FRONT, REAR].flatMap((axle) =>
+              [-1, 1].map((s) => (
+                <Bolt
+                  key={`${String(axle[0])}${String(s)}`}
+                  at={[axle[0], axle[1], s * 0.075]}
+                  size={0.012}
+                  side={s as 1 | -1}
+                />
+              )),
+            )}
+          </Part>
+        </>
+      )}
       {/* The charger is not on the scooter: drawn on the floor beside it. */}
       {showCharger && (
         <Part slot="energy.charging.charger">

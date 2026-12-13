@@ -83,6 +83,13 @@ compact binary file (`public/models/g2-master.bin`), then scaled to the official
   be mirrored there), and a top photo onto the deck plate. Result: `public/models/g2-master.bin` (G2M2
   with photo coordinates) and `public/models/g2-master-photo.webp` (texture). Faces the photos do not
   see (front, back, underside) keep the plain material colour.
+- **Your local model:** if `%APPDATA%\dev.g2garage.desktop\models\g2-master.glb` exists, the app shows
+  that model instead (read by the Rust command `read_local_model`). For the browser preview put a copy in
+  `public\local-models\g2-master.glb`. Both are ignored by git and the build removes `local-models` from
+  `dist`, because that model may only be used on your PC. Its parts are matched to the parts tree by node
+  name (`glbSlots.ts`).
+- **Logo light:** the "Logo-Licht" button makes the KuKirin logo on both deck sides glow purple; the
+  setting is remembered.
 - Internal parts (cells, BMS, controllers, wiring, bearings, pads, horn, drive switch) and the charger are
   drawn in code and are **illustrative**, not measured.
 - After scaling by length the STL is about 3 % taller and 18 % wider than the official 595 x 1315 mm, see

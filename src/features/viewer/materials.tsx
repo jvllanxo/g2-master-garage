@@ -1,5 +1,6 @@
 import { useContext } from "react";
 import { DoubleSide, FrontSide, type Material, type Texture } from "three";
+import { LOGO_GLOW } from "./logoGlow";
 import { PartStateContext } from "./partContext";
 import { COLORS } from "./colors";
 
@@ -70,8 +71,16 @@ varying vec4 vPhotoUv;
 varying vec3 vPhotoWeight;
 `;
 
+/**
+ * KuKirin logo on the deck side, in side-photo coordinates (u, v). Must match
+ * LOGO_RECT in scripts/bake_photo_colors.py (pixels 424–586 × 805–826 of 1000).
+ */
+const LOGO_RECT = { u0: 0.424, u1: 0.586, v0: 0.174, v1: 0.195 };
+
 const PHOTO_FRAGMENT = /* glsl */ `
 uniform sampler2D photoMap;
+uniform float logoGlow;
+uniform vec3 logoColor;
 varying vec4 vPhotoUv;
 varying vec3 vPhotoWeight;
 `;
@@ -87,14 +96,25 @@ const PHOTO_BLEND = /* glsl */ `
 {
   vec4 sharpPhoto = texture2D(photoMap, vec2(vPhotoUv.x / 3.0, vPhotoUv.y));
   vec4 softPhoto = texture2D(photoMap, vec2((vPhotoUv.x + 1.0) / 3.0, vPhotoUv.y));
+  // Inside the logo the right side uses the sharp photo mirrored within the logo,
+  // so "KuKirin" reads the right way round from that side too.
+  float inLogo = step(${(LOGO_RECT.u0 - 0.004).toFixed(4)}, vPhotoUv.x) * step(vPhotoUv.x, ${(LOGO_RECT.u1 + 0.004).toFixed(4)})
+    * step(${(LOGO_RECT.v0 - 0.003).toFixed(4)}, vPhotoUv.y) * step(vPhotoUv.y, ${(LOGO_RECT.v1 + 0.003).toFixed(4)});
+  vec4 mirroredLogo = texture2D(photoMap, vec2((${(LOGO_RECT.u0 + LOGO_RECT.u1).toFixed(4)} - vPhotoUv.x) / 3.0, vPhotoUv.y));
+  softPhoto = mix(softPhoto, mirroredLogo, inLogo);
   vec4 topPhoto = texture2D(photoMap, vec2((clamp(vPhotoUv.z, 0.002, 0.998) + 2.0) / 3.0, vPhotoUv.w));
   float softMax = max(softPhoto.r, max(softPhoto.g, softPhoto.b));
   float softSat = (softMax - min(softPhoto.r, min(softPhoto.g, softPhoto.b))) / max(softMax, 1e-4);
   float wl = vPhotoWeight.x * sharpPhoto.a;
-  float wr = vPhotoWeight.y * softPhoto.a * smoothstep(0.35, 0.6, softSat);
+  float wr = vPhotoWeight.y * softPhoto.a * max(smoothstep(0.35, 0.6, softSat), inLogo);
   float wt = vPhotoWeight.z * topPhoto.a;
   vec3 photoColor = (sharpPhoto.rgb * wl + softPhoto.rgb * wr + topPhoto.rgb * wt) / max(wl + wr + wt, 1e-4);
-  diffuseColor.rgb = mix(diffuseColor.rgb, photoColor, clamp(max(wl, max(wr, wt)), 0.0, 1.0));
+  float photoAmount = clamp(max(wl, max(wr, wt)), 0.0, 1.0);
+  diffuseColor.rgb = mix(diffuseColor.rgb, photoColor, photoAmount);
+  // Logo light: the light letters and arrows of the logo glow in logoColor.
+  float letters = inLogo * photoAmount * smoothstep(0.32, 0.55, dot(photoColor, vec3(0.299, 0.587, 0.114)));
+  diffuseColor.rgb = mix(diffuseColor.rgb, logoColor, letters * logoGlow * 0.6);
+  totalEmissiveRadiance += logoColor * letters * logoGlow * 2.5;
 }
 `;
 
@@ -102,6 +122,8 @@ function photoProps(map: Texture) {
   return {
     onBeforeCompile: (shader: Parameters<Material["onBeforeCompile"]>[0]) => {
       shader.uniforms.photoMap = { value: map };
+      shader.uniforms.logoGlow = LOGO_GLOW.on;
+      shader.uniforms.logoColor = LOGO_GLOW.color;
       shader.vertexShader =
         PHOTO_VERTEX +
         shader.vertexShader.replace(

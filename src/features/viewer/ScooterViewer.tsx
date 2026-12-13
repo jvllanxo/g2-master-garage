@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, use, useEffect, useMemo, useRef, useState } from "react";
 import type { Vec3 } from "./stlSegments";
 import { Canvas, useThree } from "@react-three/fiber";
 import {
@@ -15,6 +15,9 @@ import type { BuildNodeRow } from "../../db/types";
 import { currentLocale, nodeLabel } from "../../i18n";
 import { InternalParts } from "./InternalParts";
 import { CleanParts } from "./CleanParts";
+import { GlbScooter } from "./GlbScooter";
+import { localModelPromise } from "./localModel";
+import { LOGO_GLOW, LOGO_GLOW_HEX, STL_LOGO_SPOTS } from "./logoGlow";
 import { StlScooter } from "./StlScooter";
 import { ViewerContext, type ViewerInteraction } from "./partContext";
 import { isModelSlot, MODEL_SLOTS, type ModelSlot } from "./slots";
@@ -40,6 +43,9 @@ interface Props {
   initialCamera?: { position: Vec3; target: Vec3 } | undefined;
 }
 
+/** Remembers the logo light between app starts. */
+const LOGO_GLOW_KEY = "g2garage.viewer.logoGlow";
+
 export default function ScooterViewer({
   nodes,
   selectedNodeId,
@@ -50,6 +56,13 @@ export default function ScooterViewer({
 }: Props) {
   const { t } = useTranslation();
   const locale = currentLocale();
+  // Julian's local GLB if it is on this PC, otherwise null → bundled model.
+  const localModel = use(localModelPromise());
+  const [logoGlow, setLogoGlow] = useState(() => localStorage.getItem(LOGO_GLOW_KEY) === "1");
+  useEffect(() => {
+    LOGO_GLOW.on.value = logoGlow ? 1 : 0;
+    localStorage.setItem(LOGO_GLOW_KEY, logoGlow ? "1" : "0");
+  }, [logoGlow]);
   const [hoveredSlot, setHoveredSlot] = useState<ModelSlot | null>(null);
   const [xray, setXray] = useState(initialXray);
   const [view, setView] = useState<CameraView>(initialView);
@@ -74,13 +87,14 @@ export default function ScooterViewer({
       changedSlotKeys,
       hoveredSlot,
       xray,
+      logoGlow,
       onHover: setHoveredSlot,
       onSelect: (slot) => {
         const node = bySlot.get(slot);
         if (node) onSelectNode(node.id);
       },
     }),
-    [selectedSlotKey, changedSlotKeys, hoveredSlot, xray, bySlot, onSelectNode],
+    [selectedSlotKey, changedSlotKeys, hoveredSlot, xray, logoGlow, bySlot, onSelectNode],
   );
 
   const hoveredNode = hoveredSlot ? bySlot.get(hoveredSlot) : undefined;
@@ -146,9 +160,25 @@ export default function ScooterViewer({
         <ViewerContext.Provider value={interaction}>
           <Suspense fallback={null}>
             <Bvh firstHitOnly>
-              <StlScooter />
-              <CleanParts />
-              <InternalParts />
+              {localModel ? (
+                <GlbScooter model={localModel} />
+              ) : (
+                <>
+                  <StlScooter />
+                  <CleanParts />
+                  {logoGlow &&
+                    STL_LOGO_SPOTS.map((p) => (
+                      <pointLight
+                        key={p[2]}
+                        position={p}
+                        color={LOGO_GLOW_HEX}
+                        intensity={0.12}
+                        distance={0.35}
+                      />
+                    ))}
+                </>
+              )}
+              <InternalParts bundledExtras={!localModel} />
             </Bvh>
           </Suspense>
         </ViewerContext.Provider>
@@ -172,7 +202,7 @@ export default function ScooterViewer({
 
       <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-1 text-xs">
         <span className="rounded bg-zinc-900/80 px-2 py-1 text-zinc-300">
-          {t("viewer.estimateNote")}
+          {t(localModel ? "viewer.localModelNote" : "viewer.estimateNote")}
         </span>
         {hoveredNode && (
           <span className="rounded bg-sky-900/80 px-2 py-1 text-sky-100">
@@ -213,6 +243,16 @@ export default function ScooterViewer({
           title={t("viewer.xrayHint")}
         >
           {t("viewer.xray")}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setLogoGlow((on) => !on);
+          }}
+          className={`rounded border px-2 py-1 ${logoGlow ? "border-purple-500 bg-purple-900 text-white" : "border-zinc-700 bg-zinc-900/80 text-zinc-300 hover:bg-zinc-800"}`}
+          title={t("viewer.logoGlowHint")}
+        >
+          {t("viewer.logoGlow")}
         </button>
       </div>
 

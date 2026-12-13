@@ -37,6 +37,10 @@ SIZE = 1000  # working resolution (photo is resized to SIZE x SIZE)
 FRONT_AXLE = (0.515, 0.115)  # app coordinates (see stlSegments.ts)
 REAR_AXLE = (-0.49, 0.118)
 
+# KuKirin logo on the deck side in the side photo (pixels, 1000 px photo). Must
+# match LOGO_RECT in src/features/viewer/materials.tsx (as u, v = 1 - y/1000).
+LOGO_RECT = (424, 586, 805, 826)  # x0, x1, y0, y1
+
 # Deck plate in the top photo (pixels: left = front edge, right = rear edge,
 # top = right side of the scooter) and on the model (metres, app coordinates).
 TOP_PHOTO_PLATE = (62, 715, 322, 538)  # x0, x1, y0, y1 in the 867 px photo
@@ -190,7 +194,14 @@ def main():
     # only takes the photo around the springs and swing arms (reflectors), not on
     # the stem or the deck side where the logos are.
     near_axles = ((pts[:, 0] > 0.3) | (pts[:, 0] < -0.3)) & (pts[:, 1] < 0.4)
+    right_seen = right_w.copy()
     right_w = right_w * (~on_wheel) * near_axles * 0.85
+    # Exception: the KuKirin logo on the deck side. The viewer mirrors the photo
+    # inside LOGO_RECT for the right side, so the text reads correctly there too.
+    x0, x1, y0, y1 = LOGO_RECT
+    in_logo = (px + dx[iy, ix] > x0 - 4) & (px + dx[iy, ix] < x1 + 4)
+    in_logo &= (py + dy[iy, ix] > y0 - 3) & (py + dy[iy, ix] < y1 + 3)
+    right_w = np.where(in_logo, right_seen, right_w)
 
     # Top photo of the deck plate, projected straight down.
     top_rgba = np.zeros((SIZE, SIZE, 4))
