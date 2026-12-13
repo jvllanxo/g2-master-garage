@@ -1,4 +1,5 @@
 import { Instance, Instances } from "@react-three/drei";
+import { PAD_SPOTS } from "./cleanPartsLayout";
 import { COLORS } from "./colors";
 import { Mat } from "./materials";
 import { useViewer } from "./partContext";
@@ -62,11 +63,6 @@ const CABLES: Record<"phaseFront" | "phaseRear" | "harness" | "charger", Vec3[]>
     [0.25, 0.12, 0.16],
     [0.25, 0.235, 0.115],
   ],
-};
-
-const PAD_SPOTS: Record<"front" | "rear", Vec3> = {
-  front: [0.422, 0.19, -0.05],
-  rear: [-0.515, 0.207, -0.075],
 };
 
 function ControllerBox({ x }: { x: number }) {

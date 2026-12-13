@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import type { BuildNodeRow } from "../../db/types";
 import { currentLocale, nodeLabel } from "../../i18n";
 import { InternalParts } from "./InternalParts";
+import { CleanParts } from "./CleanParts";
 import { StlScooter } from "./StlScooter";
 import { ViewerContext, type ViewerInteraction } from "./partContext";
 import { isModelSlot, MODEL_SLOTS, type ModelSlot } from "./slots";
@@ -146,6 +147,7 @@ export default function ScooterViewer({
           <Suspense fallback={null}>
             <Bvh firstHitOnly>
               <StlScooter />
+              <CleanParts />
               <InternalParts />
             </Bvh>
           </Suspense>

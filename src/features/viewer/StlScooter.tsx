@@ -8,6 +8,7 @@ import {
   TextureLoader,
 } from "three";
 import { OVERALL_LENGTH } from "./dimensions";
+import { REPLACED_STL_SLOTS } from "./cleanPartsLayout";
 import { COLORS } from "./colors";
 import { Mat } from "./materials";
 import {
@@ -140,7 +141,16 @@ class PhotoLoader extends TextureLoader {
 }
 
 /** Geometry plus the side-photo projection (see scripts/bake_photo_colors.py). */
-function toGeometry(mesh: SlotMesh): BufferGeometry {
+/**
+ * Slots that take no photo: the hub shells sit behind the newly drawn brake
+ * discs, and the projected photo of the old disc looked scribbled there.
+ */
+const NO_PHOTO_SLOTS = new Set<string>([
+  "drivetrain.front_motor.hub_motor",
+  "drivetrain.rear_motor.hub_motor",
+]);
+
+function toGeometry(mesh: SlotMesh, usePhoto = true): BufferGeometry {
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(mesh.position, 3));
   g.setAttribute("normal", new BufferAttribute(mesh.normal, 3));
@@ -150,7 +160,7 @@ function toGeometry(mesh: SlotMesh): BufferGeometry {
   for (let i = 0; i < corners; i++) {
     const o = i * PHOTO_STRIDE;
     uv.set(mesh.photo.subarray(o, o + 4), i * 4);
-    weight.set(mesh.photo.subarray(o + 4, o + 7), i * 3);
+    if (usePhoto) weight.set(mesh.photo.subarray(o + 4, o + 7), i * 3);
   }
   g.setAttribute("photoUv", new BufferAttribute(uv, 4));
   g.setAttribute("photoWeight", new BufferAttribute(weight, 3));
@@ -170,32 +180,38 @@ export function StlScooter() {
   const parts = useMemo(() => {
     const positions = fitStlToScooter(Float32Array.from(loaded.positions), OVERALL_LENGTH);
     const slots = buildSlotMeshes({ ...loaded, positions });
-    return [...slots].map(([slot, mesh]) => {
-      const look = LOOKS[slot] ?? DEFAULT_LOOK;
-      const facing = FACING[slot];
-      const zone = ZONES[slot];
-      const pieces: Piece[] = [];
-      if (zone) {
-        const split = splitWhere(mesh, (t) => zone.inside(triangleCentre(mesh, t)));
-        pieces.push({
-          key: "zone",
-          geometry: toGeometry(split.facing),
-          look: zone.look,
-        });
-        pieces.push({ key: "body", geometry: toGeometry(split.rest), look });
-      } else if (facing) {
-        const split = splitByFacing(mesh, facing.dir, facing.minDot, facing.maxDepth);
-        pieces.push({
-          key: "glass",
-          geometry: toGeometry(split.facing),
-          look: facing.look,
-        });
-        pieces.push({ key: "body", geometry: toGeometry(split.rest), look });
-      } else {
-        pieces.push({ key: "body", geometry: toGeometry(mesh), look });
-      }
-      return { slot, pieces };
-    });
+    return [...slots]
+      .filter(([slot]) => !REPLACED_STL_SLOTS.has(slot))
+      .map(([slot, mesh]) => {
+        const look = LOOKS[slot] ?? DEFAULT_LOOK;
+        const facing = FACING[slot];
+        const zone = ZONES[slot];
+        const pieces: Piece[] = [];
+        if (zone) {
+          const split = splitWhere(mesh, (t) => zone.inside(triangleCentre(mesh, t)));
+          pieces.push({
+            key: "zone",
+            geometry: toGeometry(split.facing),
+            look: zone.look,
+          });
+          pieces.push({ key: "body", geometry: toGeometry(split.rest), look });
+        } else if (facing) {
+          const split = splitByFacing(mesh, facing.dir, facing.minDot, facing.maxDepth);
+          pieces.push({
+            key: "glass",
+            geometry: toGeometry(split.facing),
+            look: facing.look,
+          });
+          pieces.push({ key: "body", geometry: toGeometry(split.rest), look });
+        } else {
+          pieces.push({
+            key: "body",
+            geometry: toGeometry(mesh, !NO_PHOTO_SLOTS.has(slot)),
+            look,
+          });
+        }
+        return { slot, pieces };
+      });
   }, [loaded]);
 
   return (

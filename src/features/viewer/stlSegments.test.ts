@@ -54,7 +54,7 @@ describe("classifyStlPoint", () => {
     ["front hub", [fx + 0.05, fy, 0.02], "drivetrain.front_motor.hub_motor"],
     ["front tyre tread", [fx, fy - 0.115, 0], "wheels.front_tire"],
     ["rear tyre tread", [rx, ry - 0.115, 0], "wheels.rear_tire"],
-    ["rear rotor", [rx + 0.07, ry, -0.075], "brakes.rear.rotor"],
+    ["rear disc area stays hub shell", [rx + 0.07, ry, -0.075], "drivetrain.rear_motor.hub_motor"],
     ["deck plate", [0, 0.267, 0], "chassis.deck"],
     ["stem middle", [0.37, 0.9, 0], "chassis.stem.stem"],
     ["display", [0.28, 1.33, 0], "controls.display"],
@@ -139,6 +139,8 @@ describe("bundled G2 Master model", () => {
     );
     expect(procedural.sort()).toEqual(
       [
+        "brakes.front.rotor",
+        "brakes.rear.rotor",
         "chassis.screws",
         "drivetrain.drive_mode_switch",
         "drivetrain.front_motor.bearings",

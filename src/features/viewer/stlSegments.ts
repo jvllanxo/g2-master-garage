@@ -28,9 +28,7 @@ export const STL_SLOTS = [
   "controls.brake_lever_right",
   "wheels.front_tire",
   "wheels.rear_tire",
-  "brakes.front.rotor",
   "brakes.front.caliper",
-  "brakes.rear.rotor",
   "brakes.rear.caliper",
   "suspension.front",
   "suspension.rear",
@@ -138,8 +136,9 @@ export function classifyStlPoint(c: Vec3): ModelSlot {
       if (d < tyre) return side === "front" ? "wheels.front_tire" : "wheels.rear_tire";
     }
     const onArm = distToSegment(c, arm[0], arm[1]) < 0.022;
-    if (z < -hubHalfWidth + 0.002 && d < L.rotorOuter && !onArm)
-      return side === "front" ? "brakes.front.rotor" : "brakes.rear.rotor";
+    // The STL's brake-disc area is lumpy; it stays part of the hub shell and a
+    // clean disc is drawn in front of it (CleanParts.tsx).
+    if (z < -hubHalfWidth + 0.002 && d < L.rotorOuter && !onArm) return `${motor}.hub_motor`;
   }
 
   if (inBox(c, BOXES.frontCaliper)) return "brakes.front.caliper";
