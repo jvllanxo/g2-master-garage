@@ -39,8 +39,7 @@ export const en: Record<TranslationKey, string> = {
   "verify.to_verify": "to verify",
   "verify.verified": "verified",
   "verify.toggleHint": "Click to change the verify state",
-  "viewer.estimateNote":
-    "3D model from your STL file, scaled to 1260 mm length. Part split is approximate.",
+  "viewer.estimateNote": "STL model, scaled to 1260 mm. Part split is approximate.",
   "viewer.placement.model": "from the 3D model",
   "viewer.placement.estimated": "position estimated",
   "viewer.placement.internal": "inside, use X-ray",
@@ -53,12 +52,15 @@ export const en: Record<TranslationKey, string> = {
   "viewer.view.top": "Top",
   "viewer.logoGlow": "Logo light",
   "viewer.logoGlowHint": "Make the KuKirin logo on the deck sides glow purple",
-  "viewer.localModelNote":
-    "Your local 3D model (this PC only). Parts marked “_geschaetzt” are placed by estimate.",
+  "viewer.localModelNote": "Local 3D model (this PC only). “_geschaetzt” = estimated position.",
   "viewer.xray": "X-ray",
   "viewer.xrayHint": "Make the housing see-through to show battery, controllers and wiring",
   "viewer.legend.selected": "selected",
   "viewer.legend.changed": "changed vs. stock",
+  "viewer.slowHint":
+    "This is taking unusually long. After an update the Vite server often hangs: press Ctrl+C in the terminal, run “npm run tauri dev” again, then reload here.",
+  "viewer.loadError": "The 3D view could not be loaded.",
+  "viewer.reload": "Reload",
   "viewer.loading": "Loading 3D view …",
   "status.stock": "stock",
   "status.planned": "planned",

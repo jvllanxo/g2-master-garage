@@ -30,6 +30,26 @@ const host = process.env.TAURI_DEV_HOST;
 export default defineConfig({
   plugins: [react(), tailwindcss(), dropLocalModels()],
 
+  // Pre-bundle every dependency at server start. Without this, Vite discovers the
+  // 3D imports only when the lazy viewer loads, re-optimises mid-session, and on
+  // Windows that can hang (deps_temp without _metadata.json) so the view never loads.
+  optimizeDeps: {
+    include: [
+      "react",
+      "react-dom/client",
+      "react/jsx-dev-runtime",
+      "i18next",
+      "react-i18next",
+      "zustand",
+      "@tauri-apps/api/core",
+      "@tauri-apps/plugin-sql",
+      "three",
+      "@react-three/fiber",
+      "@react-three/drei",
+      "three/examples/jsm/loaders/GLTFLoader.js",
+    ],
+  },
+
   // Tauri-specific options:
   // 1. do not clear the screen so Rust errors stay visible
   clearScreen: false,

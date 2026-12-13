@@ -38,8 +38,7 @@ export const de = {
   "verify.to_verify": "prüfen",
   "verify.verified": "geprüft",
   "verify.toggleHint": "Klicken, um den Prüfstatus zu ändern",
-  "viewer.estimateNote":
-    "3D-Modell aus deiner STL-Datei, auf 1260 mm Länge skaliert. Teile-Zuordnung angenähert.",
+  "viewer.estimateNote": "STL-Modell, auf 1260 mm skaliert. Teile-Zuordnung angenähert.",
   "viewer.placement.model": "aus dem 3D-Modell",
   "viewer.placement.estimated": "Position geschätzt",
   "viewer.placement.internal": "innen, Röntgen nutzen",
@@ -52,12 +51,15 @@ export const de = {
   "viewer.view.top": "Oben",
   "viewer.logoGlow": "Logo-Licht",
   "viewer.logoGlowHint": "KuKirin-Logo an den Trittbrett-Seiten lila leuchten lassen",
-  "viewer.localModelNote":
-    "Dein lokales 3D-Modell (nur auf diesem PC). Mit „_geschaetzt“ markierte Teile sind geschätzt platziert.",
+  "viewer.localModelNote": "Lokales 3D-Modell (nur dieser PC). „_geschaetzt“ = Position geschätzt.",
   "viewer.xray": "Röntgen",
   "viewer.xrayHint": "Gehäuse durchsichtig machen, um Akku, Controller und Kabel zu sehen",
   "viewer.legend.selected": "ausgewählt",
   "viewer.legend.changed": "geändert gegenüber Serie",
+  "viewer.slowHint":
+    "Das dauert ungewöhnlich lange. Meist hängt nach einem Update der Vite-Server: im Terminal Strg+C drücken, „npm run tauri dev“ neu starten und dann hier neu laden.",
+  "viewer.loadError": "Die 3D-Ansicht konnte nicht geladen werden.",
+  "viewer.reload": "Neu laden",
   "viewer.loading": "3D-Ansicht wird geladen …",
   "status.stock": "Serie",
   "status.planned": "geplant",

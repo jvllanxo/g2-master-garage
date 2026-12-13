@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useMemo } from "react";
+import { lazy, useEffect, useMemo } from "react";
+import { ViewerBoundary } from "./components/ViewerBoundary";
 import { useTranslation } from "react-i18next";
 import { getSetting, listBuilds, listVehicles, loadBuildNodes } from "./db/repo";
 import { openTauriDb } from "./db/tauriDb";
@@ -39,7 +40,6 @@ export default function App() {
 }
 
 function Workspace() {
-  const { t } = useTranslation();
   const db = useDb();
   const {
     vehicleId,
@@ -93,13 +93,13 @@ function Workspace() {
               <span className="text-red-400">{nodes.error}</span>
             </Centered>
           ) : (
-            <Suspense fallback={<Centered>{t("viewer.loading")}</Centered>}>
+            <ViewerBoundary>
               <ScooterViewer
                 nodes={nodes.status === "ok" ? nodes.data : []}
                 selectedNodeId={selectedNodeId}
                 onSelectNode={selectNode}
               />
-            </Suspense>
+            </ViewerBoundary>
           )}
         </section>
         <DetailsPanel node={selectedRow} vehicle={vehicle} />

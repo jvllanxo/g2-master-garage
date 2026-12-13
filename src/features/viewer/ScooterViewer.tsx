@@ -24,6 +24,8 @@ import { isModelSlot, MODEL_SLOTS, type ModelSlot } from "./slots";
 
 export type CameraView = "iso" | "side" | "front" | "top" | "rear";
 
+/** Studio backdrop: mid grey-blue so the mostly black scooter stands out. */
+const BACKDROP = "#4b5260";
 const TARGET: [number, number, number] = [0, 0.64, 0];
 const VIEWS: Record<CameraView, [number, number, number]> = {
   iso: [1.8, 1.25, 2.1],
@@ -115,9 +117,9 @@ export default function ScooterViewer({
         dpr={[1, 2]}
         camera={{ position: VIEWS[initialView], fov: 35, near: 0.01, far: 50 }}
       >
-        <color attach="background" args={["#24272d"]} />
-        <fog attach="fog" args={["#24272d", 4, 9]} />
-        <Environment resolution={256} environmentIntensity={1.3}>
+        <color attach="background" args={[BACKDROP]} />
+        <fog attach="fog" args={[BACKDROP, 5, 11]} />
+        <Environment resolution={256} environmentIntensity={1.8}>
           {/* Soft studio: big ceiling panel, two side strips, warm rim from behind. */}
           <Lightformer
             intensity={2.2}
@@ -146,7 +148,9 @@ export default function ScooterViewer({
             scale={[3, 1.2, 1]}
           />
         </Environment>
-        <hemisphereLight args={["#e8eeff", "#2c2c2c", 0.6]} />
+        <hemisphereLight args={["#f2f5ff", "#5a5d63", 1.1]} />
+        {/* Fill from the camera side so dark parts (tyres, black frame) keep their shape. */}
+        <directionalLight position={[-2, 2.5, 3]} intensity={0.9} />
         <directionalLight
           position={[2.5, 4, 2]}
           intensity={1.8}
@@ -182,14 +186,14 @@ export default function ScooterViewer({
             </Bvh>
           </Suspense>
         </ViewerContext.Provider>
-        <ContactShadows position={[0, 0.001, 0]} scale={3} blur={2.2} opacity={0.6} far={1.4} />
+        <ContactShadows position={[0, 0.001, 0]} scale={3} blur={2.2} opacity={0.5} far={1.4} />
         <Grid
           position={[0, 0, 0]}
           args={[6, 6]}
           cellSize={0.1}
-          cellColor="#30343b"
+          cellColor="#4a505a"
           sectionSize={0.5}
-          sectionColor="#3d434c"
+          sectionColor="#5a616c"
           fadeDistance={6}
           infiniteGrid
         />
@@ -200,60 +204,63 @@ export default function ScooterViewer({
         />
       </Canvas>
 
-      <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-1 text-xs">
-        <span className="rounded bg-zinc-900/80 px-2 py-1 text-zinc-300">
-          {t(localModel ? "viewer.localModelNote" : "viewer.estimateNote")}
-        </span>
-        {hoveredNode && (
-          <span className="rounded bg-sky-900/80 px-2 py-1 text-sky-100">
-            {nodeLabel(hoveredNode, locale)}
-            {isModelSlot(hoveredNode.slot_key) && MODEL_SLOTS[hoveredNode.slot_key] !== "model" && (
-              <span className="ml-1 text-sky-300">
-                ({t(`viewer.placement.${MODEL_SLOTS[hoveredNode.slot_key]}`)})
-              </span>
-            )}
+      <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-3 text-xs">
+        <div className="flex min-w-0 max-w-md flex-1 flex-col items-start gap-1">
+          <span className="rounded bg-zinc-900/80 px-2 py-1 text-zinc-300">
+            {t(localModel ? "viewer.localModelNote" : "viewer.estimateNote")}
           </span>
-        )}
-        {selectedIsHidden && !xray && (
-          <span className="rounded bg-amber-900/80 px-2 py-1 text-amber-100">
-            {t("viewer.hiddenHint")}
-          </span>
-        )}
-      </div>
+          {hoveredNode && (
+            <span className="rounded bg-sky-900/80 px-2 py-1 text-sky-100">
+              {nodeLabel(hoveredNode, locale)}
+              {isModelSlot(hoveredNode.slot_key) &&
+                MODEL_SLOTS[hoveredNode.slot_key] !== "model" && (
+                  <span className="ml-1 text-sky-300">
+                    ({t(`viewer.placement.${MODEL_SLOTS[hoveredNode.slot_key]}`)})
+                  </span>
+                )}
+            </span>
+          )}
+          {selectedIsHidden && !xray && (
+            <span className="rounded bg-amber-900/80 px-2 py-1 text-amber-100">
+              {t("viewer.hiddenHint")}
+            </span>
+          )}
+        </div>
 
-      <div className="absolute right-3 top-3 flex gap-1 text-xs">
-        {(["iso", "side", "front", "rear", "top"] as const).map((v) => (
+        <div className="pointer-events-auto flex shrink-0 flex-wrap justify-end gap-1">
+          {(["iso", "side", "front", "rear", "top"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => {
+                chooseView(v);
+              }}
+              className={`rounded border px-2 py-1 ${view === v ? "border-sky-600 bg-sky-900 text-white" : "border-zinc-700 bg-zinc-900/80 text-zinc-300 hover:bg-zinc-800"}`}
+            >
+              {t(`viewer.view.${v}`)}
+            </button>
+          ))}
           <button
-            key={v}
             type="button"
             onClick={() => {
-              chooseView(v);
+              setXray((x) => !x);
             }}
-            className={`rounded border px-2 py-1 ${view === v ? "border-sky-600 bg-sky-900 text-white" : "border-zinc-700 bg-zinc-900/80 text-zinc-300 hover:bg-zinc-800"}`}
+            className={`ml-2 rounded border px-2 py-1 ${xray ? "border-amber-600 bg-amber-900 text-white" : "border-zinc-700 bg-zinc-900/80 text-zinc-300 hover:bg-zinc-800"}`}
+            title={t("viewer.xrayHint")}
           >
-            {t(`viewer.view.${v}`)}
+            {t("viewer.xray")}
           </button>
-        ))}
-        <button
-          type="button"
-          onClick={() => {
-            setXray((x) => !x);
-          }}
-          className={`ml-2 rounded border px-2 py-1 ${xray ? "border-amber-600 bg-amber-900 text-white" : "border-zinc-700 bg-zinc-900/80 text-zinc-300 hover:bg-zinc-800"}`}
-          title={t("viewer.xrayHint")}
-        >
-          {t("viewer.xray")}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setLogoGlow((on) => !on);
-          }}
-          className={`rounded border px-2 py-1 ${logoGlow ? "border-purple-500 bg-purple-900 text-white" : "border-zinc-700 bg-zinc-900/80 text-zinc-300 hover:bg-zinc-800"}`}
-          title={t("viewer.logoGlowHint")}
-        >
-          {t("viewer.logoGlow")}
-        </button>
+          <button
+            type="button"
+            onClick={() => {
+              setLogoGlow((on) => !on);
+            }}
+            className={`rounded border px-2 py-1 ${logoGlow ? "border-purple-500 bg-purple-900 text-white" : "border-zinc-700 bg-zinc-900/80 text-zinc-300 hover:bg-zinc-800"}`}
+            title={t("viewer.logoGlowHint")}
+          >
+            {t("viewer.logoGlow")}
+          </button>
+        </div>
       </div>
 
       <div className="pointer-events-none absolute bottom-3 left-3 flex gap-3 text-xs text-zinc-400">
