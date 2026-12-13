@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from "react";
 import { TubeGeometry } from "three";
 import type { ThreeEvent } from "@react-three/fiber";
 import { PartStateContext, useViewer } from "./partContext";
-import { highlightFor, type ModelSlot } from "./slots";
+import { highlightFor, MODEL_SLOTS, type ModelSlot } from "./slots";
 import { smoothCurve } from "./geometry";
 import type { Vec3 } from "./stlSegments";
 import { Mat } from "./materials";
@@ -24,10 +24,14 @@ export function Part({ slot, children }: { slot: ModelSlot; children: ReactNode 
   const stop = (e: ThreeEvent<PointerEvent | MouseEvent>) => {
     e.stopPropagation();
   };
+  // Parts inside the housing only show in X-ray or while selected, so nothing
+  // drawn in code pokes through the STL surface.
+  const visible = MODEL_SLOTS[slot] !== "internal" || state.xray || state.highlight === "selected";
   return (
     <PartStateContext.Provider value={state}>
       <group
         name={slot}
+        visible={visible}
         onClick={(e) => {
           stop(e);
           viewer.onSelect(slot);

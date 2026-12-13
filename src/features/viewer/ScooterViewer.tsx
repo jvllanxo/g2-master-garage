@@ -1,6 +1,14 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import type { Vec3 } from "./stlSegments";
 import { Canvas, useThree } from "@react-three/fiber";
-import { Bvh, ContactShadows, Grid, OrbitControls } from "@react-three/drei";
+import {
+  Bvh,
+  ContactShadows,
+  Environment,
+  Grid,
+  Lightformer,
+  OrbitControls,
+} from "@react-three/drei";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { useTranslation } from "react-i18next";
 import type { BuildNodeRow } from "../../db/types";
@@ -27,6 +35,8 @@ interface Props {
   onSelectNode: (nodeId: string) => void;
   initialView?: CameraView;
   initialXray?: boolean;
+  /** Custom start camera (preview/debugging): position and orbit target in metres. */
+  initialCamera?: { position: Vec3; target: Vec3 } | undefined;
 }
 
 export default function ScooterViewer({
@@ -35,6 +45,7 @@ export default function ScooterViewer({
   onSelectNode,
   initialView = "iso",
   initialXray = false,
+  initialCamera,
 }: Props) {
   const { t } = useTranslation();
   const locale = currentLocale();
@@ -89,20 +100,48 @@ export default function ScooterViewer({
         dpr={[1, 2]}
         camera={{ position: VIEWS[initialView], fov: 35, near: 0.01, far: 50 }}
       >
-        <color attach="background" args={["#0d0e10"]} />
-        <hemisphereLight args={["#e8eeff", "#3a3a3a", 1.9]} />
-        <ambientLight intensity={0.45} />
+        <color attach="background" args={["#24272d"]} />
+        <fog attach="fog" args={["#24272d", 4, 9]} />
+        <Environment resolution={256} environmentIntensity={1.3}>
+          {/* Soft studio: big ceiling panel, two side strips, warm rim from behind. */}
+          <Lightformer
+            intensity={2.2}
+            position={[0, 4, 0]}
+            rotation-x={Math.PI / 2}
+            scale={[6, 3, 1]}
+          />
+          <Lightformer intensity={1.4} position={[0, 1, 4]} scale={[6, 1.5, 1]} />
+          <Lightformer
+            intensity={1.4}
+            position={[0, 1, -4]}
+            rotation-y={Math.PI}
+            scale={[6, 1.5, 1]}
+          />
+          <Lightformer
+            intensity={1.2}
+            position={[4, 1.2, 0]}
+            rotation-y={-Math.PI / 2}
+            scale={[3, 1.2, 1]}
+          />
+          <Lightformer
+            intensity={0.9}
+            color="#ffd9b0"
+            position={[-4, 1.5, 0]}
+            rotation-y={Math.PI / 2}
+            scale={[3, 1.2, 1]}
+          />
+        </Environment>
+        <hemisphereLight args={["#e8eeff", "#2c2c2c", 0.6]} />
         <directionalLight
           position={[2.5, 4, 2]}
-          intensity={2.2}
+          intensity={1.8}
           castShadow
           shadow-mapSize={[2048, 2048]}
           shadow-bias={-0.0004}
+          shadow-normalBias={0.01}
         >
           <orthographicCamera attach="shadow-camera" args={[-1.2, 1.2, 1.6, -0.4, 0.1, 10]} />
         </directionalLight>
-        <directionalLight position={[-3, 2, -2]} intensity={1.4} />
-        <directionalLight position={[0, 1.5, 3]} intensity={0.9} />
         <ViewerContext.Provider value={interaction}>
           <Suspense fallback={null}>
             <Bvh firstHitOnly>
@@ -116,13 +155,17 @@ export default function ScooterViewer({
           position={[0, 0, 0]}
           args={[6, 6]}
           cellSize={0.1}
-          cellColor="#1d2026"
+          cellColor="#30343b"
           sectionSize={0.5}
-          sectionColor="#2b3038"
+          sectionColor="#3d434c"
           fadeDistance={6}
           infiniteGrid
         />
-        <CameraRig view={view} version={viewVersion} />
+        <CameraRig
+          view={view}
+          version={viewVersion}
+          custom={viewVersion === 0 ? initialCamera : undefined}
+        />
       </Canvas>
 
       <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-1 text-xs">
@@ -186,14 +229,22 @@ export default function ScooterViewer({
 }
 
 /** Moves the camera to a preset view whenever the user picks one. */
-function CameraRig({ view, version }: { view: CameraView; version: number }) {
+function CameraRig({
+  view,
+  version,
+  custom,
+}: {
+  view: CameraView;
+  version: number;
+  custom: { position: Vec3; target: Vec3 } | undefined;
+}) {
   const camera = useThree((s) => s.camera);
   const controls = useRef<OrbitControlsImpl>(null);
   useEffect(() => {
-    camera.position.set(...VIEWS[view]);
-    controls.current?.target.set(...TARGET);
+    camera.position.set(...(custom?.position ?? VIEWS[view]));
+    controls.current?.target.set(...(custom?.target ?? TARGET));
     controls.current?.update();
-  }, [camera, view, version]);
+  }, [camera, view, version, custom]);
   return (
     <OrbitControls
       ref={controls}

@@ -1,7 +1,9 @@
 import { Instance, Instances } from "@react-three/drei";
 import { COLORS } from "./colors";
 import { Mat } from "./materials";
+import { useViewer } from "./partContext";
 import { Bolt, Cable, Part } from "./primitives";
+import { highlightFor } from "./slots";
 import { STL_LANDMARKS, type Vec3 } from "./stlSegments";
 
 /**
@@ -85,6 +87,12 @@ function ControllerBox({ x }: { x: number }) {
 }
 
 export function InternalParts() {
+  const viewer = useViewer();
+  // The charger is not part of the scooter: only show it in X-ray or when it is selected/changed.
+  const showCharger =
+    viewer.xray ||
+    highlightFor("energy.charging.charger", viewer.selectedSlotKey, viewer.changedSlotKeys) !==
+      "none";
   return (
     <group>
       <Part slot="energy.battery.pack">
@@ -203,13 +211,15 @@ export function InternalParts() {
         )}
       </Part>
       {/* The charger is not on the scooter: drawn on the floor beside it. */}
-      <Part slot="energy.charging.charger">
-        <mesh position={[0.32, 0.026, 0.5]} castShadow>
-          <boxGeometry args={[0.17, 0.052, 0.09]} />
-          <Mat color="#202226" />
-        </mesh>
-        <Cable points={CABLES.charger} radius={0.003} />
-      </Part>
+      {showCharger && (
+        <Part slot="energy.charging.charger">
+          <mesh position={[0.32, 0.026, 0.5]} castShadow>
+            <boxGeometry args={[0.17, 0.052, 0.09]} />
+            <Mat color="#202226" />
+          </mesh>
+          <Cable points={CABLES.charger} radius={0.003} />
+        </Part>
+      )}
     </group>
   );
 }

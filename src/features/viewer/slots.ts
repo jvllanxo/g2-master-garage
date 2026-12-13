@@ -44,7 +44,7 @@ export const MODEL_SLOTS = {
   "brakes.rear.caliper": "model",
   "brakes.rear.pads": "internal",
   "suspension.front": "model",
-  "suspension.rear": "model",
+  "suspension.rear": "estimated",
   "chassis.frame": "model",
   "chassis.stem.stem": "model",
   "chassis.stem.folding_lock": "model",

@@ -46,7 +46,9 @@ export const STL_SLOTS = [
 export const STL_LANDMARKS = {
   frontAxle: [0.515, 0.115] as const,
   rearAxle: [-0.49, 0.118] as const,
+  /** Tyres are not perfectly round in the STL: radius below / above the axle. */
   tireOuter: 0.128,
+  tireOuterTop: { front: 0.142, rear: 0.149 },
   hubOuter: 0.085,
   rotorOuter: 0.098,
   stemBottom: [0.435, 0.56] as const,
@@ -102,14 +104,18 @@ const BOXES = {
   frontLight: [0.47, 0.545, 0.415, 0.49, -0.05, 0.05],
   foldingLock: [0.41, 0.505, 0.49, 0.625, -0.07, 0.07],
   frontSpring: [0.365, 0.428, 0.19, 0.335, -0.03, 0.03],
-  rearSpring: [-0.445, -0.36, 0.19, 0.3, -0.036, 0.036],
+  // The STL shows no rear coil; this is the block between the swing-arm plates where
+  // the rear shock most likely sits (placement "estimated").
+  rearSpring: [-0.375, -0.265, 0.205, 0.255, -0.045, 0.045],
   frontCaliper: [0.39, 0.455, 0.16, 0.22, -0.12, -0.04],
   rearCaliper: [-0.565, -0.465, 0.17, 0.245, -0.12, -0.045],
   chargePort: [0.225, 0.28, 0.205, 0.262, 0.09, 0.14],
-  display: [0.2, 0.36, 1.3, 1.4, -0.07, 0.07],
-  throttle: [0.335, 0.4, 1.2, 1.34, 0.06, 0.13],
-  leverLeft: [0.315, 0.5, 1.2, 1.34, -0.3, -0.045],
-  leverRight: [0.315, 0.5, 1.2, 1.34, 0.045, 0.3],
+  display: [0.22, 0.36, 1.29, 1.4, -0.055, 0.055],
+  // Thumb throttle and its clamp on the right grip.
+  throttle: [0.255, 0.345, 1.24, 1.34, 0.135, 0.235],
+  // Lever blades sit in front of the bar (bar front edge ≈ x 0.335).
+  leverLeft: [0.337, 0.45, 1.25, 1.33, -0.3, -0.04],
+  leverRight: [0.337, 0.45, 1.22, 1.33, 0.04, 0.3],
 } as const satisfies Record<string, Box>;
 
 export function classifyStlPoint(c: Vec3): ModelSlot {
@@ -126,9 +132,10 @@ export function classifyStlPoint(c: Vec3): ModelSlot {
     const d = dist2d(c, axle);
     if (d < 0.018 && Math.abs(z) < 0.08) return `${motor}.axle`;
     const hubHalfWidth = side === "front" ? 0.044 : 0.047;
-    if (Math.abs(z) < hubHalfWidth && y < 0.26) {
+    if (Math.abs(z) < hubHalfWidth && y < 0.3) {
       if (d < L.hubOuter) return `${motor}.hub_motor`;
-      if (d < L.tireOuter) return side === "front" ? "wheels.front_tire" : "wheels.rear_tire";
+      const tyre = y > axle[1] ? L.tireOuterTop[side] : L.tireOuter;
+      if (d < tyre) return side === "front" ? "wheels.front_tire" : "wheels.rear_tire";
     }
     const onArm = distToSegment(c, arm[0], arm[1]) < 0.022;
     if (z < -hubHalfWidth + 0.002 && d < L.rotorOuter && !onArm)
@@ -142,7 +149,7 @@ export function classifyStlPoint(c: Vec3): ModelSlot {
 
   // Fenders: shells just outside the tyres.
   const dFront = dist2d(c, L.frontAxle);
-  if (dFront >= 0.125 && dFront < 0.2 && y > L.frontAxle[1] + 0.05 && Math.abs(z) < 0.065) {
+  if (dFront >= 0.125 && dFront < 0.21 && y > L.frontAxle[1] + 0.05 && Math.abs(z) < 0.065) {
     return "chassis.fenders.front";
   }
   const dRear = dist2d(c, L.rearAxle);

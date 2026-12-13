@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { OVERALL_LENGTH } from "./dimensions";
+import { parseMeshBin } from "./meshBin";
 import { MODEL_SLOTS, type ModelSlot } from "./slots";
 import {
   boundsOf,
@@ -13,15 +14,18 @@ import {
   STL_SLOTS,
 } from "./stlSegments";
 
-const STL_PATH = join(import.meta.dirname, "..", "..", "..", "public", "models", "g2-master.stl");
+const MODEL_PATH = join(import.meta.dirname, "..", "..", "..", "public", "models", "g2-master.bin");
 
-function readBinaryStl(path: string): Float32Array {
-  const buf = readFileSync(path);
-  const count = buf.readUInt32LE(80);
-  const out = new Float32Array(count * 9);
-  for (let t = 0; t < count; t++) {
-    for (let k = 0; k < 9; k++) out[t * 9 + k] = buf.readFloatLE(84 + t * 50 + 12 + k * 4);
-  }
+/** The bundled model as a flat triangle list (9 floats per triangle). */
+function readModelTriangles(path: string): Float32Array {
+  const file = readFileSync(path);
+  const { positions, indices } = parseMeshBin(
+    file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength),
+  );
+  const out = new Float32Array(indices.length * 3);
+  indices.forEach((v, i) => {
+    out.set(positions.subarray(v * 3, v * 3 + 3), i * 3);
+  });
   return out;
 }
 
@@ -108,8 +112,8 @@ describe("splitTrianglesBySlot", () => {
   });
 });
 
-describe("bundled G2 Master STL", () => {
-  const positions = fitStlToScooter(readBinaryStl(STL_PATH), OVERALL_LENGTH);
+describe("bundled G2 Master model", () => {
+  const positions = fitStlToScooter(readModelTriangles(MODEL_PATH), OVERALL_LENGTH);
   const parts = splitTrianglesBySlot(positions);
 
   it("is scaled to the official length and stands on the ground", () => {

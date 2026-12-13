@@ -65,12 +65,14 @@ The installer ends up in `src-tauri\target\release\bundle\`.
 ## 3D view
 
 The centre of the window shows a 3D model of the G2 Master (`src/features/viewer/`). The outer shape comes
-from Julian's STL scan/model, reduced to 200k triangles (`public/models/g2-master.stl`, made with
-`scripts/decimate_stl.py`) and scaled to the official length of 1260 mm.
+from Julian's STL, lightly smoothed and reduced to 400k triangles by `scripts/prepare_model.py` into a
+compact binary file (`public/models/g2-master.bin`), then scaled to the official length of 1260 mm.
 
 - The STL is one single surface. `stlSegments.ts` splits its triangles into parts-tree slots (wheels,
-  hubs, brake discs, calipers, springs, stem, deck, lights, ...) using axle positions and boxes. The split is
-  approximate at the edges between parts.
+  hubs, brake discs, calipers, springs, stem, deck, lights, ...) using axle positions and boxes. Triangles
+  on a border are subdivided so the borders stay clean (`meshBin.ts`). The split is still approximate.
+- The STL shows no rear coil spring; the block between the swing-arm plates is used for the rear shock and
+  marked "estimated".
 - Click a part in 3D to select it in the tree; selecting a tree entry highlights it in blue (a whole system
   such as "Bremsen" highlights all its parts). Parts whose status is not "stock" show in orange.
 - Buttons: camera presets (3D, side, front, rear, top) and **X-ray**, which makes the frame, deck, fenders

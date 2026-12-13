@@ -1,8 +1,8 @@
 /** Colours sampled from the product photos. */
 export const COLORS = {
-  frame: "#34373d",
-  frameDark: "#24262a",
-  rubber: "#1b1b1c",
+  frame: "#43474e",
+  frameDark: "#2e3035",
+  rubber: "#222224",
   orange: "#f2771c",
   metal: "#b9bdc3",
   steel: "#7d8187",
