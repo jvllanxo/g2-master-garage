@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { lazy, Suspense, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { getSetting, listBuilds, listVehicles, loadBuildNodes } from "./db/repo";
 import { openTauriDb } from "./db/tauriDb";
@@ -8,6 +8,9 @@ import { useQuery } from "./store/useQuery";
 import { DetailsPanel } from "./components/DetailsPanel";
 import { PartsTree } from "./components/PartsTree";
 import { TopBar } from "./components/TopBar";
+
+// three.js is large: load the 3D view only when the workspace is shown.
+const ScooterViewer = lazy(() => import("./features/viewer/ScooterViewer"));
 
 export default function App() {
   const { t, i18n } = useTranslation();
@@ -38,8 +41,15 @@ export default function App() {
 function Workspace() {
   const { t } = useTranslation();
   const db = useDb();
-  const { vehicleId, buildId, selectedNodeId, dataVersion, selectVehicle, selectBuild } =
-    useAppStore();
+  const {
+    vehicleId,
+    buildId,
+    selectedNodeId,
+    dataVersion,
+    selectVehicle,
+    selectBuild,
+    selectNode,
+  } = useAppStore();
 
   const vehicles = useQuery(() => listVehicles(db), [db]);
   const builds = useQuery(
@@ -77,11 +87,19 @@ function Workspace() {
       />
       <main className="flex min-h-0 flex-1">
         <PartsTree roots={tree} />
-        <section className="flex flex-1 items-center justify-center p-8 text-center text-sm text-zinc-500">
+        <section className="relative min-w-0 flex-1">
           {nodes.status === "error" ? (
-            <span className="text-red-400">{nodes.error}</span>
+            <Centered>
+              <span className="text-red-400">{nodes.error}</span>
+            </Centered>
           ) : (
-            t("center.placeholder")
+            <Suspense fallback={<Centered>{t("viewer.loading")}</Centered>}>
+              <ScooterViewer
+                nodes={nodes.status === "ok" ? nodes.data : []}
+                selectedNodeId={selectedNodeId}
+                onSelectNode={selectNode}
+              />
+            </Suspense>
           )}
         </section>
         <DetailsPanel node={selectedRow} vehicle={vehicle} />

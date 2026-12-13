@@ -28,6 +28,11 @@ export default tseslint.config(
     },
   },
   {
+    // Entry file renders the app; it has nothing to hot-reload.
+    files: ["src/main.tsx"],
+    rules: { "react-refresh/only-export-components": "off" },
+  },
+  {
     files: ["*.config.{js,ts}"],
     extends: [tseslint.configs.disableTypeChecked],
     languageOptions: { globals: globals.node },

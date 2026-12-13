@@ -1,0 +1,204 @@
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Canvas, useThree } from "@react-three/fiber";
+import { ContactShadows, Grid, OrbitControls } from "@react-three/drei";
+import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import { useTranslation } from "react-i18next";
+import type { BuildNodeRow } from "../../db/types";
+import { currentLocale, nodeLabel } from "../../i18n";
+import { ScooterModel } from "./ScooterModel";
+import { ViewerContext, type ViewerInteraction } from "./partContext";
+import { isModelSlot, MODEL_SLOTS, type ModelSlot } from "./slots";
+
+export type CameraView = "iso" | "side" | "front" | "top" | "rear";
+
+const TARGET: [number, number, number] = [0, 0.64, 0];
+const VIEWS: Record<CameraView, [number, number, number]> = {
+  iso: [1.8, 1.25, 2.1],
+  side: [0, 0.66, 2.9],
+  front: [2.9, 0.7, 0],
+  rear: [-2.9, 0.7, 0],
+  top: [0.001, 2.9, 0.001],
+};
+
+interface Props {
+  nodes: readonly BuildNodeRow[];
+  selectedNodeId: string | null;
+  onSelectNode: (nodeId: string) => void;
+  initialView?: CameraView;
+  initialXray?: boolean;
+}
+
+export default function ScooterViewer({
+  nodes,
+  selectedNodeId,
+  onSelectNode,
+  initialView = "iso",
+  initialXray = false,
+}: Props) {
+  const { t } = useTranslation();
+  const locale = currentLocale();
+  const [hoveredSlot, setHoveredSlot] = useState<ModelSlot | null>(null);
+  const [xray, setXray] = useState(initialXray);
+  const [view, setView] = useState<CameraView>(initialView);
+  const [viewVersion, setViewVersion] = useState(0);
+
+  const bySlot = useMemo(() => new Map(nodes.map((n) => [n.slot_key, n])), [nodes]);
+  const selectedSlotKey = useMemo(
+    () => nodes.find((n) => n.id === selectedNodeId)?.slot_key ?? null,
+    [nodes, selectedNodeId],
+  );
+  const changedSlotKeys = useMemo(
+    () =>
+      new Set(
+        nodes.filter((n) => n.status !== null && n.status !== "stock").map((n) => n.slot_key),
+      ),
+    [nodes],
+  );
+
+  const interaction: ViewerInteraction = useMemo(
+    () => ({
+      selectedSlotKey,
+      changedSlotKeys,
+      hoveredSlot,
+      xray,
+      onHover: setHoveredSlot,
+      onSelect: (slot) => {
+        const node = bySlot.get(slot);
+        if (node) onSelectNode(node.id);
+      },
+    }),
+    [selectedSlotKey, changedSlotKeys, hoveredSlot, xray, bySlot, onSelectNode],
+  );
+
+  const hoveredNode = hoveredSlot ? bySlot.get(hoveredSlot) : undefined;
+  const selectedIsHidden =
+    selectedSlotKey !== null &&
+    isModelSlot(selectedSlotKey) &&
+    MODEL_SLOTS[selectedSlotKey] === "internal";
+
+  const chooseView = (v: CameraView) => {
+    setView(v);
+    setViewVersion((n) => n + 1);
+  };
+
+  return (
+    <div className="relative h-full w-full" style={{ cursor: hoveredSlot ? "pointer" : "grab" }}>
+      <Canvas
+        shadows
+        dpr={[1, 2]}
+        camera={{ position: VIEWS[initialView], fov: 35, near: 0.01, far: 50 }}
+      >
+        <color attach="background" args={["#0d0e10"]} />
+        <hemisphereLight args={["#e8eeff", "#2a2a2a", 1.4]} />
+        <ambientLight intensity={0.25} />
+        <directionalLight
+          position={[2.5, 4, 2]}
+          intensity={2.2}
+          castShadow
+          shadow-mapSize={[2048, 2048]}
+          shadow-bias={-0.0004}
+        >
+          <orthographicCamera attach="shadow-camera" args={[-1.2, 1.2, 1.6, -0.4, 0.1, 10]} />
+        </directionalLight>
+        <directionalLight position={[-3, 2, -2]} intensity={1.4} />
+        <directionalLight position={[0, 1.5, 3]} intensity={0.9} />
+        <ViewerContext.Provider value={interaction}>
+          <Suspense fallback={null}>
+            <ScooterModel />
+          </Suspense>
+        </ViewerContext.Provider>
+        <ContactShadows position={[0, 0.001, 0]} scale={3} blur={2.2} opacity={0.6} far={1.4} />
+        <Grid
+          position={[0, 0, 0]}
+          args={[6, 6]}
+          cellSize={0.1}
+          cellColor="#1d2026"
+          sectionSize={0.5}
+          sectionColor="#2b3038"
+          fadeDistance={6}
+          infiniteGrid
+        />
+        <CameraRig view={view} version={viewVersion} />
+      </Canvas>
+
+      <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-1 text-xs">
+        <span className="rounded bg-zinc-900/80 px-2 py-1 text-zinc-300">
+          {t("viewer.estimateNote")}
+        </span>
+        {hoveredNode && (
+          <span className="rounded bg-sky-900/80 px-2 py-1 text-sky-100">
+            {nodeLabel(hoveredNode, locale)}
+            {isModelSlot(hoveredNode.slot_key) && MODEL_SLOTS[hoveredNode.slot_key] !== "photo" && (
+              <span className="ml-1 text-sky-300">
+                ({t(`viewer.placement.${MODEL_SLOTS[hoveredNode.slot_key]}`)})
+              </span>
+            )}
+          </span>
+        )}
+        {selectedIsHidden && !xray && (
+          <span className="rounded bg-amber-900/80 px-2 py-1 text-amber-100">
+            {t("viewer.hiddenHint")}
+          </span>
+        )}
+      </div>
+
+      <div className="absolute right-3 top-3 flex gap-1 text-xs">
+        {(["iso", "side", "front", "rear", "top"] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            onClick={() => {
+              chooseView(v);
+            }}
+            className={`rounded border px-2 py-1 ${view === v ? "border-sky-600 bg-sky-900 text-white" : "border-zinc-700 bg-zinc-900/80 text-zinc-300 hover:bg-zinc-800"}`}
+          >
+            {t(`viewer.view.${v}`)}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => {
+            setXray((x) => !x);
+          }}
+          className={`ml-2 rounded border px-2 py-1 ${xray ? "border-amber-600 bg-amber-900 text-white" : "border-zinc-700 bg-zinc-900/80 text-zinc-300 hover:bg-zinc-800"}`}
+          title={t("viewer.xrayHint")}
+        >
+          {t("viewer.xray")}
+        </button>
+      </div>
+
+      <div className="pointer-events-none absolute bottom-3 left-3 flex gap-3 text-xs text-zinc-400">
+        <span className="flex items-center gap-1">
+          <i className="inline-block h-2 w-2 rounded-full bg-sky-500" />{" "}
+          {t("viewer.legend.selected")}
+        </span>
+        <span className="flex items-center gap-1">
+          <i className="inline-block h-2 w-2 rounded-full bg-orange-400" />{" "}
+          {t("viewer.legend.changed")}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** Moves the camera to a preset view whenever the user picks one. */
+function CameraRig({ view, version }: { view: CameraView; version: number }) {
+  const camera = useThree((s) => s.camera);
+  const controls = useRef<OrbitControlsImpl>(null);
+  useEffect(() => {
+    camera.position.set(...VIEWS[view]);
+    controls.current?.target.set(...TARGET);
+    controls.current?.update();
+  }, [camera, view, version]);
+  return (
+    <OrbitControls
+      ref={controls}
+      makeDefault
+      target={TARGET}
+      enableDamping
+      minDistance={0.4}
+      maxDistance={6}
+      maxPolarAngle={Math.PI / 2 - 0.02}
+    />
+  );
+}
