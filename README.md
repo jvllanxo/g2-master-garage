@@ -1,3 +1,110 @@
 # G2 Garage
 
-Build planner and schematic editor for the KuKirin G2 Master.
+A Windows desktop app for planning upgrades to a KuKirin G2 Master electric scooter: parts tree, builds,
+compatibility checks, schematics, costs and maintenance. It runs fully offline.
+
+**Phase 1 (this version):** project setup, SQLite schema and migrations, the stock G2 Master data, and the
+parts tree UI.
+
+> Every stock value is marked **"to verify"** and names its source. Specs differ between model years and
+> sellers, so nothing is treated as fact until you confirm it.
+
+## Tech stack
+
+| Part        | Choice                                                     |
+| ----------- | ---------------------------------------------------------- |
+| Desktop app | Tauri 2 (Rust), uses the WebView2 that ships with Windows  |
+| UI          | React 19 + TypeScript (strict) + Vite, Tailwind CSS 4      |
+| State       | Zustand                                                    |
+| Languages   | i18next, German (default) and English                      |
+| Database    | SQLite through `tauri-plugin-sql`, numbered SQL migrations |
+| Tests       | Vitest; database tests use Node's built-in `node:sqlite`   |
+| Quality     | ESLint (typescript-eslint strict, type-checked), Prettier  |
+
+## Setup on Windows 10/11
+
+You need these once. Check each in **PowerShell**; install whatever is missing.
+
+| Tool                                                                 | Check           | Install                                                                                            |
+| -------------------------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------- |
+| [Node.js](https://nodejs.org/) 22.13 or newer (LTS)                  | `node -v`       | `winget install OpenJS.NodeJS.LTS`                                                                 |
+| [Rust](https://rustup.rs/) (stable, MSVC)                            | `rustc -V`      | `winget install Rustlang.Rustup`                                                                   |
+| Visual Studio Build Tools, workload "Desktop development with C++"   | -               | `winget install Microsoft.VisualStudio.2022.BuildTools` then add the C++ workload in the installer |
+| WebView2 Runtime (preinstalled on Windows 11 and current Windows 10) | -               | `winget install Microsoft.EdgeWebView2Runtime`                                                     |
+| Git                                                                  | `git --version` | `winget install Git.Git`                                                                           |
+
+Open a new terminal after installing so the `PATH` updates. The official checklist is at
+<https://tauri.app/start/prerequisites/>.
+
+## Run it
+
+```powershell
+git clone https://github.com/jvllanxo/g2-master-garage.git
+cd g2-master-garage
+npm install
+npm run tauri dev
+```
+
+The first start compiles the Rust side and takes a few minutes; later starts are fast. The app window
+opens with the stock G2 Master loaded.
+
+## Scripts
+
+| Command               | What it does                                          |
+| --------------------- | ----------------------------------------------------- |
+| `npm run tauri dev`   | Starts the desktop app with hot reload                |
+| `npm run tauri build` | Builds the Windows installer (`.msi` and NSIS `.exe`) |
+| `npm test`            | Runs all unit and database tests once                 |
+| `npm run test:watch`  | Re-runs tests on every change                         |
+| `npm run typecheck`   | TypeScript check                                      |
+| `npm run lint`        | ESLint                                                |
+| `npm run format`      | Formats all files with Prettier                       |
+
+The installer ends up in `src-tauri\target\release\bundle\`.
+
+## Where the data lives
+
+The database is `g2garage.db` in `%APPDATA%\dev.g2garage.desktop\`. To start fresh, close the app and
+delete that file; the migrations recreate it with the stock data on the next start. Photos and datasheets
+will be stored as files next to it (later phases).
+
+## Project structure
+
+```text
+src-tauri/
+  migrations/          numbered SQL migrations, run once each on startup
+    0001_init.sql        schema (vehicles, parts, specs, builds, tree, history)
+    0002_seed_stock_g2_master.sql   stock G2 Master data, all "to verify"
+  src/lib.rs           registers the SQL plugin and the migrations
+src/
+  db/                  Db interface, Tauri adapter, repository queries
+  domain/              pure logic without React or Tauri (fully unit tested)
+  components/          React UI: top bar, parts tree, details panel
+  i18n/                German and English texts
+  store/               Zustand store and a small async query hook
+  test/                test helper: in-memory SQLite with all migrations
+```
+
+## Data model in short
+
+- **vehicle_model** (KuKirin G2 Master 2024/2025/2026) → **vehicle** (your scooter) → **build** (Stock, later
+  your own builds).
+- Each build has its own **component tree** (`build_node`). Every node has a stable `slot_key` such as
+  `drivetrain.rear_motor.hub_motor`, so swapping a part changes only `part_id`, and comparing builds just
+  matches slot keys.
+- **Specs** are rows (`part_spec`), not columns, so a motor and a tire can have completely different specs.
+  Each value has its own `verify_state` and `source`.
+- IDs are text. Seed data uses readable IDs; anything created later uses UUIDs.
+- Money will be stored as integer cents.
+
+## Migration rules
+
+1. Never edit a migration that has been released. Add a new file `000N_description.sql` instead.
+2. Register the new file in `src-tauri/src/lib.rs`.
+3. `npm test` applies all migrations to an in-memory database and checks the seed data.
+
+## Safety and legal note
+
+The stock G2 Master is not road-legal in Germany under the eKFV. Builds in this app are marked
+"private ground only" by default. Battery and high-current work is dangerous; later phases show risks and
+warnings, not build instructions.
