@@ -1,6 +1,7 @@
 import { Instance, Instances } from "@react-three/drei";
 import { PAD_SPOTS } from "./cleanPartsLayout";
 import { COLORS } from "./colors";
+import { ControllerModel } from "./ControllerModel";
 import { Mat } from "./materials";
 import { useViewer } from "./partContext";
 import { Bolt, Cable, Part } from "./primitives";
@@ -43,13 +44,16 @@ const CABLES: Record<"phaseFront" | "phaseRear" | "harness" | "charger", Vec3[]>
     [FRONT[0], FRONT[1], 0.05],
     [0.42, 0.155, 0.055],
     [0.32, 0.195, 0.055],
-    [0.24, 0.22, 0.05],
+    [0.26, 0.205, 0.0],
+    [0.233, 0.196, -0.0365],
   ],
   phaseRear: [
     [REAR[0], REAR[1], 0.055],
     [-0.4, 0.16, 0.06],
     [-0.29, 0.205, 0.06],
-    [-0.25, 0.215, 0.05],
+    [-0.2, 0.252, -0.04],
+    [0.15, 0.252, -0.04],
+    [0.197, 0.196, -0.0365],
   ],
   harness: [
     [0.22, 0.248, 0.02],
@@ -64,23 +68,6 @@ const CABLES: Record<"phaseFront" | "phaseRear" | "harness" | "charger", Vec3[]>
     [0.25, 0.235, 0.115],
   ],
 };
-
-function ControllerBox({ x }: { x: number }) {
-  return (
-    <group position={[x, 0.205, 0]}>
-      <mesh>
-        <boxGeometry args={[0.03, 0.06, 0.1]} />
-        <Mat color={COLORS.metal} metalness={0.6} roughness={0.4} />
-      </mesh>
-      {Array.from({ length: 5 }, (_, i) => (
-        <mesh key={i} position={[0, 0.032, -0.04 + i * 0.02]}>
-          <boxGeometry args={[0.03, 0.006, 0.004]} />
-          <Mat color={COLORS.metal} metalness={0.6} roughness={0.4} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
 
 /**
  * @param bundledExtras  Also draw the small outside parts (horn, drive switch, axle
@@ -118,11 +105,13 @@ export function InternalParts({ bundledExtras = true }: { bundledExtras?: boolea
           <Mat color={COLORS.board} />
         </mesh>
       </Part>
+      {/*
+        The stock controller is one dual-motor board (label "25A*2", plugs for rear and
+        front drive), so it is drawn once, under the front-controller slot. The rear
+        controller slot has no geometry until the parts tree is updated.
+      */}
       <Part slot="electrics.controllers.front">
-        <ControllerBox x={0.215} />
-      </Part>
-      <Part slot="electrics.controllers.rear">
-        <ControllerBox x={-0.255} />
+        <ControllerModel />
       </Part>
       <Part slot="electrics.wiring.harness">
         <Cable points={CABLES.harness} radius={0.006} color={COLORS.internal} />

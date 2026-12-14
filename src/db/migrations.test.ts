@@ -176,3 +176,16 @@ describe("repository writes", () => {
     expect(await getSetting(db, "language")).toBe("en");
   });
 });
+
+describe("stock controller label (0003)", () => {
+  it("adds the label values to the stock controller, all to verify", async () => {
+    const { db } = createTestDb();
+    const specs = await loadPartSpecs(db, "p-front-controller");
+    const byKey = new Map(specs.map((s) => [s.spec_key, s]));
+    expect(byKey.get("nominal_voltage_v")?.num_value).toBe(52);
+    expect(byKey.get("rated_current_a")?.num_value).toBe(25);
+    expect(byKey.get("motor_channels")?.num_value).toBe(2);
+    expect(byKey.get("cutoff_voltage_v")?.num_value).toBe(41);
+    expect(specs.every((s) => s.verify_state === "to_verify")).toBe(true);
+  });
+});

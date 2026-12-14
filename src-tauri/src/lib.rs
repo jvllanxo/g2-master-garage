@@ -22,6 +22,12 @@ fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0002_seed_stock_g2_master.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 3,
+            description: "stock_controller_label",
+            sql: include_str!("../migrations/0003_stock_controller_label.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 

@@ -27,6 +27,10 @@ interface MatProps {
    * `color` shows.
    */
   photoMap?: Texture | undefined;
+  /** Plain colour texture (e.g. a label drawn on a canvas); multiplied with `color`. */
+  map?: Texture | undefined;
+  /** Below 1 for clear parts such as the controller's acrylic cover. */
+  opacity?: number;
 }
 
 /**
@@ -41,6 +45,8 @@ export function Mat({
   glow = 0,
   doubleSide = false,
   photoMap,
+  map,
+  opacity = 1,
 }: MatProps) {
   const { highlight, hovered, xray } = useContext(PartStateContext);
   const see = xray && shell;
@@ -56,9 +62,10 @@ export function Mat({
       roughness={roughness}
       emissive={emissive}
       emissiveIntensity={emissiveIntensity}
-      transparent={see}
-      opacity={see ? 0.12 : 1}
-      depthWrite={!see}
+      {...(map ? { map } : {})}
+      transparent={see || opacity < 1}
+      opacity={see ? Math.min(0.12, opacity) : opacity}
+      depthWrite={!see && opacity >= 1}
       side={doubleSide || see ? DoubleSide : FrontSide}
     />
   );
